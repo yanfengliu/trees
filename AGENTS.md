@@ -63,16 +63,13 @@ Run on the tree that is handed back or lands, from the repo root. Node 24 is the
 
 ## Invariants & boundaries
 
-- `src/contracts.ts` is the shared interface between modules and changes only through the coordinator. `src/main.ts` wires modules and owns `window.__trees`, the shots hook. Each module lives in its own folder (`src/tree/`, `src/foliage/`, `src/scene/`, `src/ui/`) and talks to others only through the contracts.
-- `src/shading/` is shared code owned by the coordinator, like `src/contracts.ts`: the wind, petal-light and up-facing-normals shader patches that several modules apply. Every patch edits three.js chunks through `replaceChunk`, which throws when a needle is missing, and `tests/shading.test.ts` runs each patch against the real ShaderLib sources.
-- Generation is a pure function of `TreeParams`: every random draw goes through a seeded `src/random.ts` generator, never `Math.random`. The same params always grow the same tree. (The panel's "New tree" button picks a new seed with `Math.random`; that is user input, not generation.)
-- Render budget: under 150k main-pass triangles and under 30 main-pass draw calls, at default params and at age 1 for the seeds `tests/budget.test.ts` checks (`docs/work/0_first-tree/plan.md`). Triangles count index (or vertex) count / 3, times `count` for an InstancedMesh; draw calls count one per visible Mesh, Points or Line. Shadow passes are not counted. `tests/budget.test.ts` builds scene, tree and foliage together and checks both.
-- The URL query `?seed=&age=&time=&wind=&leaves=` is the shareable state: `src/urlParams.ts` reads it and `src/ui/urlSync.ts` writes it; keep the two round-tripping (`tests/ui.test.ts`).
-- The camera stays above `y = 0.3` and within 80 m of the origin (`src/ui/movement.ts`).
+- `src/contracts.ts` is the shared interface between modules and changes only through the coordinator. `src/main.ts` wires modules and owns `window.__trees`, the shots hook. Feature modules (`src/tree/`, `src/foliage/`, `src/scene/`, `src/ui/`) cross-communicate only through `src/contracts.ts` and shared `src/random.ts` / `src/shading/` (`tests/architecture-hygiene.test.ts`).
+- `src/shading/` is shared code owned by the coordinator: every shader patch edits three.js chunks through `replaceChunk`, verified against real `ShaderLib` sources by `tests/shading.test.ts`.
+- Generation is a pure function of `TreeParams`: every random draw in `src/{tree,foliage,scene}/` uses seeded `src/random.ts`, never `Math.random` (`tests/architecture-hygiene.test.ts`).
 
 ## Conventions
 
 - Low-poly look: flat shading (`flatShading: true`), visible facets, colour gradients rather than textures.
 - Units are metres; the trunk base is at the origin and the ground near it is at `y = 0`.
 - Pure math lives in DOM-free files so vitest can test it in node (jsdom is not installed).
-- Shots go in `shots/` (gitignored). Plans and work docs go in `docs/work/`; history in `docs/devlog/`; lessons in `docs/learning/`.
+- Shots go in `shots/` (gitignored).
